@@ -21,7 +21,7 @@ export default function CargoDesigner(){
  const {width:w,height:h,depth:d}=s;
  const shift=-(model.drawerDepth+8)*extension/100-(exploded?25:0);
  const housing=model.parts[0].triangles,drawer=model.parts[1].triangles;
- if(ghost)for(const [x,z] of [[-w-1,0],[w+1,0],[0,-h-1],[0,h+1]]){
+ if(ghost)for(const [x,z] of [[-w,0],[w,0],[0,-h],[0,h]]){
  objects.push({triangles:housing,offset:[x,0,z],color:"#8ca7b7",ghost:true});
  objects.push({triangles:drawer,offset:[x+model.drawerOffset[0],0,z+model.drawerOffset[2]],color:"#8ca7b7",ghost:true});
  }
@@ -40,9 +40,9 @@ export default function CargoDesigner(){
  const len=Math.hypot(...n)||1;
  out.push({p,depth:p.reduce((q,v)=>q+v[2],0)/3,color:o.color,ghost:o.ghost,shade:.72+.25*Math.max(0,(n[0]*.4-n[1]*.5+n[2]*.75)/len)});
  }
- return out.sort((a,b)=>a.depth-b.depth);
+ return out.sort((a,b)=>Number(b.ghost)-Number(a.ghost)||a.depth-b.depth);
  },[model,s,extension,ghost,rotation,elevation,exploded,color]);
- const points=scene.flatMap(t=>t.p),span=Math.max(1,...points.flatMap(p=>[Math.abs(p[0]),Math.abs(p[1])]))*1.1;
+ const span=scene.reduce((m,t)=>t.p.reduce((n,p)=>Math.max(n,Math.abs(p[0]),Math.abs(p[1])),m),1)*1.1;
  function set<K extends keyof CargoSettings>(k:K,v:CargoSettings[K]){setS(old=>({...old,[k]:v}))}
  return <main className="wrap">
  <header><div><div className="eyebrow">PERRY3D · PARAMETRISCH ONTWERP</div><h1>Cargo Box Editor</h1><p>Ontwerp één modulaire box met een uitneembare lade.</p></div><Link href="/" style={{color:"#38ccb0"}}>← Lade Editor</Link></header>
@@ -57,7 +57,7 @@ export default function CargoDesigner(){
  <label className="field">Kijkhoek: {elevation}°<input type="range" min="0" max="80" value={elevation} onChange={e=>setElevation(+e.target.value)}/></label>
  <label className="field">Ladekleur<input type="color" value={color} onChange={e=>setColor(e.target.value)}/></label>
  </div><div className="actions" style={{marginTop:12}}><button onClick={()=>setGhost(!ghost)}>{ghost?"Verberg":"Toon"} voorbeeldboxen</button><button onClick={()=>setExploded(!exploded)}>{exploded?"Assemblage":"Exploded view"}</button><button onClick={()=>{setRotation(180);setElevation(15)}}>Achterzijde</button><button onClick={()=>{setRotation(32);setElevation(24)}}>Standaard zicht</button></div>
- <p className="hint">Voorbeeldburen hebben dezelfde afmetingen. {s.side?"Zijclips geselecteerd.":"Geen zijclips."} {s.stack?"Stapelclips geselecteerd.":"Geen stapelclips."} Passing nog niet fysiek getest.</p>
+ <div className="metrics"><span>Links / rechts</span><strong style={{color:s.side?"#71f3d6":"#ffc2b0"}}>{s.side?"Aansluiting aanwezig":"Geen aansluiting"}</strong></div><div className="metrics"><span>Boven / onder</span><strong style={{color:s.stack?"#71f3d6":"#ffc2b0"}}>{s.stack?"Aansluiting aanwezig":"Geen aansluiting"}</strong></div><p className="hint">Voorbeeldburen hebben dezelfde afmetingen. Aansluitingen zijn geometrische voorbeelden, geen bewezen belastbare verbindingen. {s.side?"Zijclips geselecteerd.":"Geen zijclips."} {s.stack?"Stapelclips geselecteerd.":"Geen stapelclips."} Passing nog niet fysiek getest.</p>
  </section><div className="side"><section className="panel"><h2>Afmetingen (mm)</h2><div className="fields">{fields.map(([k,label,step])=><label className="field" key={k}>{label}<input type="number" step={step} value={Number.isFinite(s[k])?s[k]:""} onChange={e=>set(k,e.target.valueAsNumber)}/></label>)}</div>
  <h2 style={{marginTop:22}}>Opties</h2>{options.map(([k,label])=><label key={k} style={{display:"flex",gap:10,alignItems:"center",margin:"12px 0",fontSize:14}}><input type="checkbox" checked={s[k]} onChange={e=>set(k,e.target.checked)}/>{label}</label>)}
  {result.error&&<div className="validation-error">{result.error}</div>}
