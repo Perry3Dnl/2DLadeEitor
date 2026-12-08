@@ -33,7 +33,8 @@ export function cargoParts(s:CargoSettings){
  const {width:w,depth:d,height:h,wall:t,clearance:c}=s;
  // Front is y=0. Housing printed on its back; rear slots may require bridging.
  const back=t+(s.mount?2:0);
- const add:Block[]=[[0,0,0,w,d,h]],cut:Block[]=[[t,-1,t,w-t,d-back,h-t]];
+ const insetX=s.side?6:t,insetZ=s.stack?6:t;
+ const add:Block[]=[[0,0,0,w,d,h]],cut:Block[]=[[insetX,-1,insetZ,w-insetX,10,h-insetZ],[t,10,insetZ,w-t,d-back,h-t]];
  // Rectangular keyhole profile: wide entry below a narrow retaining slot.
  if(s.mount)for(const x of [w/4,3*w/4]){
  add.push([x-7,d-t-2,h-27,x+7,d,h-3]);
@@ -49,17 +50,12 @@ export function cargoParts(s:CargoSettings){
  add.push([w/2-9,0,z,w/2+9,10,z+6]);
  cut.push([w/2-6,0,z+1,w/2+6,7,z+5]);
  }
- // Raised continuous floor supports the drawer through the front opening.
- const insetX=s.side?6:t,insetZ=s.stack?6:t;
- if(s.stack){
-  add.push([t,0,t,w-t,d-t,insetZ]);
-  cut[0]=[t,-1,insetZ,w-t,d-back,h-t];
- }
+ // Continuous floor and reinforced front frame remain outside the sliding envelope.
  const dw=w-2*(insetX+c),dd=d-back-c-(s.mount?3:0),dh=h-2*insetZ-c;
  const drawerAdd:Block[]=[[0,0,0,dw,dd,dh]],drawerCut:Block[]=[[t,t,t,dw-t,dd-t,dh+1]];
  // External pull handle and ribs (all joined to the front wall).
  drawerAdd.push([dw/2-12,-6,dh-10,dw/2+12,1,dh-6]);
- if(s.ribs)for(let x=5;x<dw-5;x+=8)drawerAdd.push([x,-1.2,5,x+2,1,s.label?dh-20:dh-14]);
+ if(s.ribs)for(let x=5;x<dw-5;x+=8)drawerAdd.push([x,-1.2,5,x+2,1,s.label?dh-21:dh-14]);
  // Open-top paper label pocket: front lip, bottom and side guides.
  const labelW=Math.min(48,dw-8),lx=(dw-labelW)/2,lz=dh-20;
  if(s.label){
