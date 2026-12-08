@@ -1,8 +1,8 @@
 import {binarySTL} from "./stl.ts";
 export type V=[number,number,number];
 export type Triangle=[V,V,V];
-export type CargoSettings={width:number;height:number;depth:number;wall:number;clearance:number;mount:boolean;side:boolean;stack:boolean;ribs:boolean};
-export const cargoDefaults:CargoSettings={width:80,height:70,depth:100,wall:2.4,clearance:.35,mount:true,side:true,stack:true,ribs:true};
+export type CargoSettings={width:number;height:number;depth:number;wall:number;clearance:number;mount:boolean;side:boolean;stack:boolean;ribs:boolean;label:boolean};
+export const cargoDefaults:CargoSettings={width:80,height:70,depth:100,wall:2.4,clearance:.35,mount:true,side:true,stack:true,ribs:true,label:true};
 export function validateCargo(s:CargoSettings){
  if(![s.width,s.height,s.depth,s.wall,s.clearance].every(Number.isFinite))return "Ongeldige maat.";
  if(s.width<45||s.height<45||s.depth<45||Math.max(s.width,s.height,s.depth)>250)return "Afmetingen: 45–250 mm.";
@@ -32,10 +32,12 @@ export function cargoParts(s:CargoSettings){
  const error=validateCargo(s);if(error)throw Error(error);
  const {width:w,depth:d,height:h,wall:t,clearance:c}=s;
  // Front is y=0. Housing printed on its back; rear slots may require bridging.
- const add:Block[]=[[0,0,0,w,d,h]],cut:Block[]=[[t,-1,t,w-t,d-t,h-t]];
+ const back=t+(s.mount?2:0);
+ const add:Block[]=[[0,0,0,w,d,h]],cut:Block[]=[[t,-1,t,w-t,d-back,h-t]];
  // Rectangular keyhole profile: wide entry below a narrow retaining slot.
  if(s.mount)for(const x of [w/4,3*w/4]){
- cut.push([x-4,d-t-1,h-23,x+4,d+1,h-15],[x-2,d-t-1,h-15,x+2,d+1,h-7]);
+ add.push([x-7,d-t-2,h-27,x+7,d,h-3]);
+ cut.push([x-4,d-t-3,h-23,x+4,d+1,h-15],[x-2,d-t-3,h-15,x+2,d+1,h-7]);
  }
  // External front-access connector sockets: paired tabs on a removable U clip.
  // Sockets are in reinforced front flanges, outside the drawer cavity.
@@ -51,20 +53,41 @@ export function cargoParts(s:CargoSettings){
  const insetX=s.side?6:t,insetZ=s.stack?6:t;
  if(s.stack){
   add.push([t,0,t,w-t,d-t,insetZ]);
-  cut[0]=[t,-1,insetZ,w-t,d-t,h-t];
+  cut[0]=[t,-1,insetZ,w-t,d-back,h-t];
  }
- const dw=w-2*(insetX+c),dd=d-t-c-(s.mount?3:0),dh=h-2*insetZ-c;
+ const dw=w-2*(insetX+c),dd=d-back-c-(s.mount?3:0),dh=h-2*insetZ-c;
  const drawerAdd:Block[]=[[0,0,0,dw,dd,dh]],drawerCut:Block[]=[[t,t,t,dw-t,dd-t,dh+1]];
  // External pull handle and ribs (all joined to the front wall).
  drawerAdd.push([dw/2-12,-6,dh-10,dw/2+12,1,dh-6]);
- if(s.ribs)for(let x=5;x<dw-5;x+=8)drawerAdd.push([x,-1.2,5,x+2,1,dh-14]);
+ if(s.ribs)for(let x=5;x<dw-5;x+=8)drawerAdd.push([x,-1.2,5,x+2,1,s.label?dh-20:dh-14]);
+ // Open-top paper label pocket: front lip, bottom and side guides.
+ const labelW=Math.min(48,dw-8),lx=(dw-labelW)/2,lz=dh-20;
+ if(s.label){
+  drawerAdd.push([lx,-3,lz,lx+labelW,1,lz+2],
+   [lx,-3,lz,lx+2,1,lz+8],[lx+labelW-2,-3,lz,lx+labelW,1,lz+8],
+   [lx,-3,lz,lx+labelW,-2,lz+5]);
+ }
  const housing=solid(add,cut),drawer=solid(drawerAdd,drawerCut);
  // Socket centers are 6 mm apart when adjacent housings touch.
  const clip=()=>solid([[0,-2,0,9.4,0,11],[0,0,0,3.4,6.5,11],[6,0,0,9.4,6.5,11]]);
  const parts=[{name:"housing",triangles:housing},{name:"drawer",triangles:drawer}];
  if(s.side)parts.push({name:"side-clip",triangles:clip()});
  if(s.stack)parts.push({name:"stack-clip",triangles:clip()});
- return {parts,drawerOffset:[insetX+c,0,insetZ] as V,drawerDepth:dd};
+ return {parts,labelWidth:s.label?labelW-4:0,labelHeight:s.label?6:0,drawerOffset:[insetX+c,0,insetZ] as V,drawerDepth:dd};
+}
+// Same-size neighbors meet flush. Tabs fit the rectangular sockets with nominal clearances.
+export function cargoConnections(s:CargoSettings){
+ const error=validateCargo(s);if(error)throw Error(error);
+ const tabWidth=3.4,tabHeight=11,tabDepth=6.5;
+ const clearance={width:4-tabWidth,height:12-tabHeight,depth:7-tabDepth};
+ const fits=Object.values(clearance).every(v=>v>0);
+ return {side:s.side&&fits,stack:s.stack&&fits,clearance};
+}
+export function cargoCalibration(){
+ // Two sockets on a small printable coupon, same cross section as the housing.
+ const coupon=solid([[0,0,0,12,10,18]],[[1,0,3,5,7,15],[7,0,3,11,7,15]]);
+ const clip=solid([[0,-2,0,9.4,0,11],[0,0,0,3.4,6.5,11],[6,0,0,9.4,6.5,11]]);
+ return [{name:"calibration-sockets",triangles:coupon},{name:"calibration-clip",triangles:clip}];
 }
 export function cargoVolume(tris:Triangle[]){return Math.abs(tris.reduce((sum,[a,b,c])=>sum+(a[0]*(b[1]*c[2]-b[2]*c[1])+a[1]*(b[2]*c[0]-b[0]*c[2])+a[2]*(b[0]*c[1]-b[1]*c[0]))/6,0))}
 export function cargoSTL(tris:Triangle[]){const min=tris.reduce((m,t)=>t.reduce((a,v)=>a.map((n,k)=>Math.min(n,v[k])),m),[Infinity,Infinity,Infinity]);return binarySTL(tris.map(t=>t.map(v=>v.map((n,k)=>n-min[k]) as V) as Triangle))}
