@@ -47,19 +47,24 @@ export function cargoParts(s:CargoSettings){
  add.push([w/2-9,0,z,w/2+9,10,z+6]);
  cut.push([w/2-6,0,z+1,w/2+6,7,z+5]);
  }
- // Keep the drawer narrower/shorter to clear the optional flanges.
+ // Raised continuous floor supports the drawer through the front opening.
  const insetX=s.side?6:t,insetZ=s.stack?6:t;
- const dw=w-2*(insetX+c),dd=d-t-c,dh=h-2*(insetZ+c);
+ if(s.stack){
+  add.push([t,0,t,w-t,d-t,insetZ]);
+  cut[0]=[t,-1,insetZ,w-t,d-t,h-t];
+ }
+ const dw=w-2*(insetX+c),dd=d-t-c-(s.mount?3:0),dh=h-2*insetZ-c;
  const drawerAdd:Block[]=[[0,0,0,dw,dd,dh]],drawerCut:Block[]=[[t,t,t,dw-t,dd-t,dh+1]];
  // External pull handle and ribs (all joined to the front wall).
  drawerAdd.push([dw/2-12,-6,dh-10,dw/2+12,1,dh-6]);
  if(s.ribs)for(let x=5;x<dw-5;x+=8)drawerAdd.push([x,-1.2,5,x+2,1,dh-14]);
  const housing=solid(add,cut),drawer=solid(drawerAdd,drawerCut);
- const clip=(gap:number)=>solid([[0,0,0,gap+4,2,11],[0,0,0,3.3,6.5,11],[gap+.7,0,0,gap+4,6.5,11]]);
+ // Socket centers are 6 mm apart when adjacent housings touch.
+ const clip=()=>solid([[0,-2,0,9.4,0,11],[0,0,0,3.4,6.5,11],[6,0,0,9.4,6.5,11]]);
  const parts=[{name:"housing",triangles:housing},{name:"drawer",triangles:drawer}];
- if(s.side)parts.push({name:"side-clip",triangles:clip(6)});
- if(s.stack)parts.push({name:"stack-clip",triangles:clip(6)});
- return {parts,drawerOffset:[insetX+c,0,insetZ+c] as V,drawerDepth:dd};
+ if(s.side)parts.push({name:"side-clip",triangles:clip()});
+ if(s.stack)parts.push({name:"stack-clip",triangles:clip()});
+ return {parts,drawerOffset:[insetX+c,0,insetZ] as V,drawerDepth:dd};
 }
 export function cargoVolume(tris:Triangle[]){return Math.abs(tris.reduce((sum,[a,b,c])=>sum+(a[0]*(b[1]*c[2]-b[2]*c[1])+a[1]*(b[2]*c[0]-b[0]*c[2])+a[2]*(b[0]*c[1]-b[1]*c[0]))/6,0))}
-export function cargoSTL(tris:Triangle[]){const min=[0,1,2].map(k=>Math.min(...tris.flatMap(t=>t.map(v=>v[k]))));return binarySTL(tris.map(t=>t.map(v=>v.map((n,k)=>n-min[k]) as V) as Triangle))}
+export function cargoSTL(tris:Triangle[]){const min=tris.reduce((m,t)=>t.reduce((a,v)=>a.map((n,k)=>Math.min(n,v[k])),m),[Infinity,Infinity,Infinity]);return binarySTL(tris.map(t=>t.map(v=>v.map((n,k)=>n-min[k]) as V) as Triangle))}
